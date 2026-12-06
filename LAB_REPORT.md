@@ -34,37 +34,37 @@ Answer: `/health` only checks that the process is running and the web server ans
 
 ### Checkpoint 3 · Evidence
 
-- Local branch:
-- Local commit SHA:
-- Local API test count:
-- Actions run source (`main`, `PULL REQUEST` or `UNAVAILABLE`):
-- Actions run URL:
-- `tests` job status:
-- `docker-build` job status:
-- Container smoke result or first failed CI step:
+- Local branch: `main`
+- Local commit SHA: `fe82f1f6869c3b067523b828681c9e1f701ee11a`
+- Local API test count: 7 passed
+- Actions run source (`main`, `PULL REQUEST` or `UNAVAILABLE`): `main`
+- Actions run URL: https://github.com/nexiath/ai53-leaf-phase2/actions/runs/47685860369
+- `tests` job status: `PASS`
+- `docker-build` job status: `PASS`
+- Container smoke result or first failed CI step: `PASS GET /ready (model_version=phase1-reference-v1)`, `PASS GET /health`, `PASS POST /predict (label=angular_leaf_spot, model_version=phase1-reference-v1)`
 
 For the two job statuses, use `PASS`, `FAIL`, `PENDING`, `SKIPPED`, `CANCELLED` or `UNAVAILABLE`. Use `SKIPPED` when Actions shows that a job was skipped. Use `UNAVAILABLE` for missing CI evidence.
 
 ### Question 3 · Explanation
 
-Answer:
+Answer: `needs: tests` makes `docker-build` depend on the `tests` job: the image is only built and smoke-tested if the API tests passed, and the job is skipped otherwise. This enforces an order (test, then package) and avoids producing an image from code that is known to be broken. We check the run on `main` after the merge because the pull request run tested a trial merge of the branch at that moment; the merge commit on `main` is a new snapshot (new SHA) and it is the one that will actually be released. `main` may also have received other commits in the meantime. Checking the run for the exact `main` SHA proves that the commit we deploy in staging passed CI.
 
 ## Milestone 4 · Verify a staging release
 
 ### Checkpoint 4 · Evidence
 
-- Mode (`RENDER` or `LOCAL`):
-- Target URL:
-- Tested commit SHA:
-- Expected model version from Checkpoint 1:
-- Observed model version from `/ready` (`UNAVAILABLE` if it returned none):
-- Smoke check result (`PASS` or `FAIL`):
-- First error, if any:
-- Earlier Render attempt, if switching to local (URL if available and reason for switching):
+- Mode (`RENDER` or `LOCAL`): `LOCAL`
+- Target URL: http://127.0.0.1:8000
+- Tested commit SHA: `fe82f1f6869c3b067523b828681c9e1f701ee11a`
+- Expected model version from Checkpoint 1: `phase1-reference-v1`
+- Observed model version from `/ready` (`UNAVAILABLE` if it returned none): `phase1-reference-v1`
+- Smoke check result (`PASS` or `FAIL`): `PASS`
+- First error, if any: none
+- Earlier Render attempt, if switching to local (URL if available and reason for switching): none
 
 ### Question 4 · Explanation
 
-Answer:
+Answer: No. `/health` returning 200 only proves the process is alive, not that it serves the right model. An unexpected model version means the release does not match what was tested and approved, so its predictions cannot be trusted or traced; the smoke check would fail and the deployment must be blocked (and rolled back if needed). I would first check which artifact is actually deployed: the commit SHA of the running deploy against Checkpoint 3, then the `/ready` version and the model file packaged in the image (`model/` copied by the Dockerfile, ONNX metadata). This tells whether the wrong commit was deployed, a stale image or cache was reused, or the model file was replaced without updating the expected version.
 
 ## Milestone 5 · Compare input distributions
 
