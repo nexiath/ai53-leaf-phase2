@@ -6,25 +6,29 @@ At each milestone, copy the observed results under **Checkpoint**, then answer t
 
 ### Checkpoint 1 · Evidence
 
-- GitHub repository URL:
-- Expected model version:
-- Three class labels:
-- First pushed commit SHA:
+- GitHub repository URL: https://github.com/nexiath/ai53-leaf-phase2
+- Expected model version: `phase1-reference-v1`
+- Three class labels: `angular_leaf_spot`, `bean_rust`, `healthy`
+- First pushed commit SHA: `a3f6fa2dd9cf2bc3b3d434f4cbefe06c2b750aee`
 
 ### Question 1 · Explanation
 
-Answer:
+Answer: The model version (`phase1-reference-v1`) identifies the trained artifact itself: the exact weights and label order produced in Phase 1 and stored in the ONNX metadata. It tells us *which model* makes the predictions. The Git SHA identifies one exact snapshot of the whole project (code, Dockerfile, dependencies lock file, model file and data samples) at the moment of the commit. It tells us *which code and files* were used. Together they make a release traceable: the SHA says what was deployed, the model version says which model that deployment serves. The two can change independently (new code with the same model, or a new model with the same code).
 
 ## Milestone 2 · Serve predictions with FastAPI
 
 ### Checkpoint 2 · Evidence
 
-- Final API test count after TODO 1:
+- Final API test count after TODO 1: 7 passed
 - Browser prediction JSON for `data/current/leaf-01.jpg` (`UNAVAILABLE` and the error shown if the page gives no prediction):
+
+```json
+{"label":"angular_leaf_spot","confidence":0.5016347169876099,"model_version":"phase1-reference-v1"}
+```
 
 ### Question 2 · Explanation
 
-Answer:
+Answer: `/health` only checks that the process is running and the web server answers (liveness); it returns `ok` even if the model failed to load. `/ready` checks that the model was actually loaded at startup (`app.state.model` is not `None`) and returns its version; otherwise it answers 503. So `/ready` tells whether the service can really serve predictions, which is why Render uses it as the health check before routing traffic. The model version is part of each prediction so every answer is traceable to the model that produced it: when several versions coexist (staging vs production, rollback, A/B test), we can tell which model gave which result, debug a wrong prediction and compare the quality of versions.
 
 ## Milestone 3 · Run tests and build in GitHub Actions
 
