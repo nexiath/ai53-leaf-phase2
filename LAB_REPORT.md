@@ -74,11 +74,19 @@ Fill each row from its own `summary.json`. Use the file from the CURRENT report 
 
 | Batch | Reference mean (`reference_mean`) | Batch mean (`current_mean`) | Method | Score | Threshold | Result (`DRIFT` or `NO DRIFT`) |
 | --- | --- | --- | --- | --- | --- | --- |
-| `CURRENT` | | | | | | |
-| `SHIFTED` | | | | | | |
+| `CURRENT` | 0.4724440528104574 | 0.47574189751633994 | K-S p_value | 0.8079631540901643 | 0.05 | NO DRIFT |
+| `SHIFTED` | 0.4724440528104574 | 0.16466240836601304 | K-S p_value | 1.6911233892144742e-17 | 0.05 | DRIFT |
 
-- Final full test count:
+- Final full test count: 9 passed
 
 ### Question 5 · Explanation
 
-Answer:
+Answer: Evidently compares the brightness distributions with a Kolmogorov–Smirnov test; drift is flagged when the p-value is at or below 0.05. For CURRENT, p = 0.808 > 0.05: the new photos look like samples from the same distribution as the reference (means 0.476 vs 0.472), so NO DRIFT. For SHIFTED, p ≈ 1.7e-17 ≤ 0.05: such a difference is practically impossible by chance; the mean brightness dropped from 0.472 to 0.165, so DRIFT. In the field, this shift could come from photos taken at dusk, under cloud cover or in the shade, a new phone or camera with different exposure settings, or a change in how photos are captured or compressed before upload. Drift on the inputs only says the data changed, not that predictions are wrong: the model may still be correct on darker photos, or be wrong even without drift. To measure accuracy we must compare predictions with the true disease of each leaf, so we need labels (ground truth from experts) for a sample of the recent photos.
+
+### Team decision (5.5)
+
+Decision for CURRENT: **MONITOR**. Supporting result: p-value 0.808 > 0.05, NO DRIFT, means almost identical. Next step: keep the model in production and run the same comparison on the next batch.
+
+Decision for SHIFTED: **REPAIR**. Supporting result: p-value 1.7e-17 ≤ 0.05, DRIFT, mean brightness divided by about 3 (0.472 → 0.165). The photos are the same leaves, only darkened, so the cause is the capture conditions, not a change in the diseases. Next step: find and fix the cause (lighting, camera settings, upload pipeline), for example by asking users to retake photos in better light or by adding a brightness check or correction before prediction; then label a sample of the dark photos to measure their accuracy. If the darker conditions are permanent and accuracy drops, plan a RETRAIN with darker labeled images or brightness augmentation.
+
+Extra case (accuracy drops after a repair, another model version exists): first evaluate the other version offline on the same recent labeled images, and compare it with the current version on the same metrics (accuracy and per-class errors). If it is clearly better on this recent data, switching is faster and cheaper than retraining. If neither version is good enough, the data itself has changed and we retrain with the new labeled images. In staging, I would check that `/ready` and `/predict` report the new expected model version, that the deployed commit SHA matches CI, that the smoke test passes, that the label set and preprocessing are unchanged, and that predictions on a labeled sample reach the expected accuracy before approving the release (keeping the old version ready for rollback).
